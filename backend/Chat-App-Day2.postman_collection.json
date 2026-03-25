@@ -1,0 +1,1107 @@
+{
+  "info": {
+    "name": "Chat App - Day 2: Conversations & Messages",
+    "description": "Complete API tests for conversations and messages with pagination, reactions, and read receipts",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:5000",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "user1_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "user2_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "conversation_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "message_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "group_id",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Setup - Register User 1",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const response = pm.response.json();",
+              "",
+              "if (response.success && response.token) {",
+              "    pm.collectionVariables.set('token', response.token);",
+              "    pm.collectionVariables.set('user1_id', response.user.id);",
+              "    console.log('User 1 Token:', response.token);",
+              "    console.log('User 1 ID:', response.user.id);",
+              "}",
+              "",
+              "pm.test('User 1 registered successfully', function () {",
+              "    pm.response.to.have.status(201);",
+              "    pm.expect(response.success).to.be.true;",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"user1\",\n  \"email\": \"user1@test.com\",\n  \"password\": \"password123\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/auth/register",
+          "host": ["{{base_url}}"],
+          "path": ["api", "auth", "register"]
+        },
+        "description": "Register first user for testing"
+      }
+    },
+    {
+      "name": "Setup - Register User 2",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const response = pm.response.json();",
+              "",
+              "if (response.success && response.user) {",
+              "    pm.collectionVariables.set('user2_id', response.user.id);",
+              "    console.log('User 2 ID:', response.user.id);",
+              "}",
+              "",
+              "pm.test('User 2 registered successfully', function () {",
+              "    pm.response.to.have.status(201);",
+              "    pm.expect(response.success).to.be.true;",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"user2\",\n  \"email\": \"user2@test.com\",\n  \"password\": \"password123\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/auth/register",
+          "host": ["{{base_url}}"],
+          "path": ["api", "auth", "register"]
+        },
+        "description": "Register second user for testing"
+      }
+    },
+    {
+      "name": "Conversations - Create Direct Chat",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const response = pm.response.json();",
+              "",
+              "if (response.success && response.conversation) {",
+              "    pm.collectionVariables.set('conversation_id', response.conversation._id);",
+              "    console.log('Conversation ID:', response.conversation._id);",
+              "}",
+              "",
+              "pm.test('Status code is 201', function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "",
+              "pm.test('Direct conversation created', function () {",
+              "    pm.expect(response.success).to.be.true;",
+              "    pm.expect(response.conversation.type).to.equal('direct');",
+              "    pm.expect(response.conversation.participants).to.be.an('array');",
+              "    pm.expect(response.conversation.participants.length).to.equal(2);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"type\": \"direct\",\n  \"participantIds\": [\"{{user2_id}}\"]\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/conversations",
+          "host": ["{{base_url}}"],
+          "path": ["api", "conversations"]
+        },
+        "description": "Create a direct conversation between two users"
+      }
+    },
+    {
+      "name": "Conversations - Create Group Chat",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const response = pm.response.json();",
+              "",
+              "if (response.success && response.conversation) {",
+              "    pm.collectionVariables.set('group_id', response.conversation._id);",
+              "    console.log('Group ID:', response.conversation._id);",
+              "}",
+              "",
+              "pm.test('Status code is 201', function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "",
+              "pm.test('Group conversation created', function () {",
+              "    pm.expect(response.success).to.be.true;",
+              "    pm.expect(response.conversation.type).to.equal('group');",
+              "    pm.expect(response.conversation.name).to.equal('Test Group');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"type\": \"group\",\n  \"participantIds\": [\"{{user2_id}}\"],\n  \"name\": \"Test Group\",\n  \"avatar\": \"https://i.pravatar.cc/150?img=70\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/conversations",
+          "host": ["{{base_url}}"],
+          "path": ["api", "conversations"]
+        },
+        "description": "Create a group conversation"
+      }
+    },
+    {
+      "name": "Conversations - Get All Conversations",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const response = pm.response.json();",
+              "",
+              "pm.test('Status code is 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test('Conversations list returned', function () {",
+              "    pm.expect(response.success).to.be.true;",
+              "    pm.expect(response.conversations).to.be.an('array');",
+              "    pm.expect(response.pagination).to.exist;",
+              "});",
+              "",
+              "pm.test('Pagination metadata present', function () {",
+              "    pm.expect(response.pagination).to.have.property('page');",
+              "    pm.expect(response.pagination).to.have.property('limit');",
+              "    pm.expect(response.pagination).to.have.property('total');",
+              "    pm.expect(response.pagination).to.have.property('pages');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/conversations?page=1&limit=20",
+          "host": ["{{base_url}}"],
+          "path": ["api", "conversations"],
+          "query": [
+            {
+              "key": "page",
+              "value": "1"
+            },
+            {
+              "key": "limit",
+              "value": "20"
+            }
+          ]
+        },
+        "description": "Get all conversations for current user with pagination"
+      }
+    },
+    {
+      "name": "Conversations - Get Single Conversation",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const response = pm.response.json();",
+              "",
+              "pm.test('Status code is 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test('Conversation details returned', function () {",
+              "    pm.expect(response.success).to.be.true;",
+              "    pm.expect(response.conversation).to.exist;",
+              "    pm.expect(response.conversation.participants).to.be.an('array');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/conversations/{{conversation_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "conversations", "{{conversation_id}}"]
+        },
+        "description": "Get single conversation by ID"
+      }
+    },
+    {
+      "name": "Conversations - Filter by Type (Direct)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const response = pm.response.json();",
+              "",
+              "pm.test('Only direct conversations returned', function () {",
+              "    pm.expect(response.conversations).to.be.an('array');",
+              "    response.conversations.forEach(conv => {",
+              "        pm.expect(conv.type).to.equal('direct');",
+              "    });",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/conversations?type=direct",
+          "host": ["{{base_url}}"],
+          "path": ["api", "conversations"],
+          "query": [
+            {
+              "key": "type",
+              "value": "direct"
+            }
+          ]
+        },
+        "description": "Filter conversations by type"
+      }
+    },
+    {
+      "name": "Conversations - Search by Name",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/conversations?search=Test",
+          "host": ["{{base_url}}"],
+          "path": ["api", "conversations"],
+          "query": [
+            {
+              "key": "search",
+              "value": "Test"
+            }
+          ]
+        },
+        "description": "Search conversations by group name"
+      }
+    },
+    {
+      "name": "Messages - Send Text Message",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const response = pm.response.json();",
+              "",
+              "if (response.success && response.message) {",
+              "    pm.collectionVariables.set('message_id', response.message._id);",
+              "    console.log('Message ID:', response.message._id);",
+              "}",
+              "",
+              "pm.test('Status code is 201', function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "",
+              "pm.test('Message sent successfully', function () {",
+              "    pm.expect(response.success).to.be.true;",
+              "    pm.expect(response.message).to.exist;",
+              "    pm.expect(response.message.content).to.exist;",
+              "    pm.expect(response.message.type).to.equal('text');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"conversationId\": \"{{conversation_id}}\",\n  \"content\": \"Hello! This is my first message in this conversation.\",\n  \"type\": \"text\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/messages",
+          "host": ["{{base_url}}"],
+          "path": ["api", "messages"]
+        },
+        "description": "Send a text message to a conversation"
+      }
+    },
+    {
+      "name": "Messages - Send Image Message",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const response = pm.response.json();",
+              "",
+              "pm.test('Image message sent', function () {",
+              "    pm.response.to.have.status(201);",
+              "    pm.expect(response.message.type).to.equal('image');",
+              "    pm.expect(response.message.fileUrl).to.exist;",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"conversationId\": \"{{conversation_id}}\",\n  \"content\": \"Check out this image!\",\n  \"type\": \"image\",\n  \"fileUrl\": \"https://picsum.photos/400/300\",\n  \"fileName\": \"sample-image.jpg\",\n  \"fileSize\": 245678\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/messages",
+          "host": ["{{base_url}}"],
+          "path": ["api", "messages"]
+        },
+        "description": "Send an image message"
+      }
+    },
+    {
+      "name": "Messages - Send Reply Message",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const response = pm.response.json();",
+              "",
+              "pm.test('Reply message sent', function () {",
+              "    pm.response.to.have.status(201);",
+              "    pm.expect(response.message.replyTo).to.exist;",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"conversationId\": \"{{conversation_id}}\",\n  \"content\": \"This is a reply to your message!\",\n  \"type\": \"text\",\n  \"replyTo\": \"{{message_id}}\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/messages",
+          "host": ["{{base_url}}"],
+          "path": ["api", "messages"]
+        },
+        "description": "Send a reply to an existing message"
+      }
+    },
+    {
+      "name": "Messages - Get All Messages (Paginated)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const response = pm.response.json();",
+              "",
+              "pm.test('Status code is 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test('Messages returned with pagination', function () {",
+              "    pm.expect(response.success).to.be.true;",
+              "    pm.expect(response.messages).to.be.an('array');",
+              "    pm.expect(response.pagination).to.exist;",
+              "});",
+              "",
+              "pm.test('Messages have required fields', function () {",
+              "    if (response.messages.length > 0) {",
+              "        const msg = response.messages[0];",
+              "        pm.expect(msg).to.have.property('content');",
+              "        pm.expect(msg).to.have.property('sender');",
+              "        pm.expect(msg).to.have.property('type');",
+              "        pm.expect(msg).to.have.property('createdAt');",
+              "    }",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/messages/{{conversation_id}}?page=1&limit=50",
+          "host": ["{{base_url}}"],
+          "path": ["api", "messages", "{{conversation_id}}"],
+          "query": [
+            {
+              "key": "page",
+              "value": "1"
+            },
+            {
+              "key": "limit",
+              "value": "50"
+            }
+          ]
+        },
+        "description": "Get all messages from a conversation with pagination"
+      }
+    },
+    {
+      "name": "Messages - Search Messages",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/messages/{{conversation_id}}?search=first",
+          "host": ["{{base_url}}"],
+          "path": ["api", "messages", "{{conversation_id}}"],
+          "query": [
+            {
+              "key": "search",
+              "value": "first"
+            }
+          ]
+        },
+        "description": "Search messages by content"
+      }
+    },
+    {
+      "name": "Messages - Edit Message",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const response = pm.response.json();",
+              "",
+              "pm.test('Message edited successfully', function () {",
+              "    pm.response.to.have.status(200);",
+              "    pm.expect(response.success).to.be.true;",
+              "    pm.expect(response.message.edited).to.be.true;",
+              "    pm.expect(response.message.editedAt).to.exist;",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"content\": \"This message has been edited!\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/messages/{{message_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "messages", "{{message_id}}"]
+        },
+        "description": "Edit an existing message (only text messages)"
+      }
+    },
+    {
+      "name": "Messages - Add Reaction",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const response = pm.response.json();",
+              "",
+              "pm.test('Reaction added successfully', function () {",
+              "    pm.response.to.have.status(200);",
+              "    pm.expect(response.success).to.be.true;",
+              "    pm.expect(response.message.reactions).to.be.an('array');",
+              "    pm.expect(response.message.reactions.length).to.be.above(0);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"emoji\": \"👍\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/messages/{{message_id}}/reactions",
+          "host": ["{{base_url}}"],
+          "path": ["api", "messages", "{{message_id}}", "reactions"]
+        },
+        "description": "Add emoji reaction to a message"
+      }
+    },
+    {
+      "name": "Messages - Mark as Read",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const response = pm.response.json();",
+              "",
+              "pm.test('Messages marked as read', function () {",
+              "    pm.response.to.have.status(200);",
+              "    pm.expect(response.success).to.be.true;",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"conversationId\": \"{{conversation_id}}\",\n  \"messageIds\": [\"{{message_id}}\"]\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/messages/read",
+          "host": ["{{base_url}}"],
+          "path": ["api", "messages", "read"]
+        },
+        "description": "Mark messages as read (read receipts)"
+      }
+    },
+    {
+      "name": "Messages - Remove Reaction",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const response = pm.response.json();",
+              "",
+              "pm.test('Reaction removed successfully', function () {",
+              "    pm.response.to.have.status(200);",
+              "    pm.expect(response.success).to.be.true;",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/messages/{{message_id}}/reactions",
+          "host": ["{{base_url}}"],
+          "path": ["api", "messages", "{{message_id}}", "reactions"]
+        },
+        "description": "Remove user's reaction from a message"
+      }
+    },
+    {
+      "name": "Messages - Delete Message",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const response = pm.response.json();",
+              "",
+              "pm.test('Message deleted successfully', function () {",
+              "    pm.response.to.have.status(200);",
+              "    pm.expect(response.success).to.be.true;",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/messages/{{message_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "messages", "{{message_id}}"]
+        },
+        "description": "Delete a message (soft delete)"
+      }
+    },
+    {
+      "name": "Group - Add Participant",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const response = pm.response.json();",
+              "",
+              "pm.test('Participant added successfully', function () {",
+              "    pm.response.to.have.status(200);",
+              "    pm.expect(response.success).to.be.true;",
+              "    pm.expect(response.conversation.participants).to.be.an('array');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"participantId\": \"{{user2_id}}\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/conversations/{{group_id}}/participants",
+          "host": ["{{base_url}}"],
+          "path": ["api", "conversations", "{{group_id}}", "participants"]
+        },
+        "description": "Add participant to group conversation"
+      }
+    },
+    {
+      "name": "Group - Remove Participant",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const response = pm.response.json();",
+              "",
+              "pm.test('Participant removed or group deleted', function () {",
+              "    pm.response.to.have.status(200);",
+              "    pm.expect(response.success).to.be.true;",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/conversations/{{group_id}}/participants/{{user2_id}}",
+          "host": ["{{base_url}}"],
+          "path": [
+            "api",
+            "conversations",
+            "{{group_id}}",
+            "participants",
+            "{{user2_id}}"
+          ]
+        },
+        "description": "Remove participant from group"
+      }
+    },
+    {
+      "name": "Conversations - Delete Conversation",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const response = pm.response.json();",
+              "",
+              "pm.test('Conversation deleted successfully', function () {",
+              "    pm.response.to.have.status(200);",
+              "    pm.expect(response.success).to.be.true;",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/conversations/{{conversation_id}}",
+          "host": ["{{base_url}}"],
+          "path": ["api", "conversations", "{{conversation_id}}"]
+        },
+        "description": "Delete a conversation"
+      }
+    },
+    {
+      "name": "Error - Create Direct Chat Missing Participant",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Error returned for missing participant', function () {",
+              "    pm.response.to.have.status(400);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"type\": \"direct\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/conversations",
+          "host": ["{{base_url}}"],
+          "path": ["api", "conversations"]
+        },
+        "description": "Test validation - missing participants"
+      }
+    },
+    {
+      "name": "Error - Create Group Without Name",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Error returned for missing group name', function () {",
+              "    pm.response.to.have.status(400);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"type\": \"group\",\n  \"participantIds\": [\"{{user2_id}}\"]\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/conversations",
+          "host": ["{{base_url}}"],
+          "path": ["api", "conversations"]
+        },
+        "description": "Test validation - group without name"
+      }
+    },
+    {
+      "name": "Error - Send Message Missing Content",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Error returned for missing content', function () {",
+              "    pm.response.to.have.status(400);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"conversationId\": \"{{conversation_id}}\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/messages",
+          "host": ["{{base_url}}"],
+          "path": ["api", "messages"]
+        },
+        "description": "Test validation - message without content"
+      }
+    },
+    {
+      "name": "Error - Access Unauthorized Conversation",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Access denied for unauthorized conversation', function () {",
+              "    pm.response.to.have.status(404);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/conversations/000000000000000000000000",
+          "host": ["{{base_url}}"],
+          "path": ["api", "conversations", "000000000000000000000000"]
+        },
+        "description": "Test authorization - access non-existent conversation"
+      }
+    }
+  ]
+}
