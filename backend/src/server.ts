@@ -1,10 +1,12 @@
-import express, { Application } from "express";
+import express, { Application, Express } from "express";
 import cors from "cors";
 import helmet from "helmet";
 import morgan from "morgan";
 import dotenv from "dotenv";
 import { connectDB } from "./config/database";
 import { redis } from "./config/redis";
+import { setupSocketIO } from "./config/socket";
+import { initializeSocket } from "./socket/socketHandler";
 import { errorHandler } from "./middleware/errorHandler";
 import authRoutes from "./routes/authRoute";
 import conversationRoutes from "./routes/conversationsRoute";
@@ -14,17 +16,7 @@ import messageRoutes from "./routes/messagesRoute";
 dotenv.config();
 
 // Create Express app
-const app: Application = express();
-
-// Handle unhandled promise rejections
-process.on("unhandledRejection", (reason, promise) => {
-  console.error("Unhandled Rejection at:", promise, "reason:", reason);
-});
-
-// Handle uncaught exceptions
-process.on("uncaughtException", (error) => {
-  console.error("Uncaught Exception:", error);
-});
+const app: Express = express();
 
 // Middleware
 app.use(
@@ -40,8 +32,8 @@ app.use(express.urlencoded({ extended: true }));
 
 // Routes
 app.use("/api/auth", authRoutes);
-app.use("/api/conversations", conversationRoutes); // ADD THIS
-app.use("/api/messages", messageRoutes); // ADD THIS
+app.use("/api/conversations", conversationRoutes);
+app.use("/api/messages", messageRoutes);
 
 // Health check endpoint
 app.get("/health", (req, res) => {
@@ -50,6 +42,7 @@ app.get("/health", (req, res) => {
     message: "Server is running",
     mongodb: "connected",
     redis: redis.status,
+    timestamp: new Date().toISOString(),
   });
 });
 
@@ -64,22 +57,6 @@ app.use((req, res) => {
 // Error handler (must be last)
 app.use(errorHandler);
 
-// Handle unhandled errors in async middleware/routes
-app.use(
-  (
-    err: any,
-    req: express.Request,
-    res: express.Response,
-    next: express.NextFunction,
-  ) => {
-    console.error("Unhandled error:", err);
-    res.status(500).json({
-      success: false,
-      error: "Internal Server Error",
-    });
-  },
-);
-
 const PORT = process.env.PORT || 5000;
 
 // Start server
@@ -88,12 +65,25 @@ const startServer = async () => {
     // Connect to databases
     await connectDB();
 
-    // Start listening
-    app.listen(PORT, () => {
-      console.log(`\n🚀 Server running on port ${PORT}`);
-      console.log(`📍 Environment: ${process.env.NODE_ENV}`);
-      console.log(`🌐 API: http://localhost:${PORT}/api`);
-      console.log(`❤️  Health: http://localhost:${PORT}/health\n`);
+    // Setup Socket.IO
+    const { httpServer, io } = setupSocketIO(app);
+
+    // Initialize Socket.IO handlers
+    initializeSocket(io);
+
+    // Start listening on HTTP server (not Express app)
+    httpServer.listen(PORT, () => {
+      console.log("\n" + "=".repeat(50));
+      console.log("🚀 Server Status");
+      console.log("=".repeat(50));
+      console.log(`📡 HTTP Server: http://localhost:${PORT}`);
+      console.log(`⚡ WebSocket Server: ws://localhost:${PORT}`);
+      console.log(`🌍 Environment: ${process.env.NODE_ENV || "development"}`);
+      console.log(`💾 MongoDB: Connected`);
+      console.log(`🔴 Redis: ${redis.status}`);
+      console.log(`🔗 API Endpoints: http://localhost:${PORT}/api`);
+      console.log(`❤️  Health Check: http://localhost:${PORT}/health`);
+      console.log("=".repeat(50) + "\n");
     });
   } catch (error) {
     console.error("Failed to start server:", error);
