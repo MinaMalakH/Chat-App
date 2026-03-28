@@ -288,3 +288,110 @@ export const removeReaction = async (
     });
   }
 };
+
+// @desc   Advanced message search
+// @route  GET /api/messages/search
+// @access Private
+export const searchMessages = async (
+  req: AuthRequest,
+  res: Response,
+): Promise<void> => {
+  try {
+    const userId = req.userId!;
+    const {
+      conversationId,
+      search,
+      type,
+      senderId,
+      dateFrom,
+      dateTo,
+      hasAttachments,
+      page,
+      limit,
+    } = req.query;
+
+    const result = await messageService.searchMessages(userId, {
+      conversationId: conversationId as string,
+      search: search as string,
+      type: type as any,
+      senderId: senderId as string,
+      dateFrom: dateFrom ? new Date(dateFrom as string) : undefined,
+      dateTo: dateTo ? new Date(dateTo as string) : undefined,
+      hasAttachments: hasAttachments === " true",
+      page: page ? parseInt(page as string) : undefined,
+      limit: limit ? parseInt(limit as string) : undefined,
+    });
+
+    res.json({
+      success: true,
+      ...result,
+    });
+  } catch (error: any) {
+    console.error("Search message error:", error);
+    res.status(500).json({
+      success: false,
+      error: error.message || "Failed to search messages",
+    });
+  }
+};
+
+// @desc    Get message statistics
+// @route   Get /api/messages/stats
+// @access  Private
+export const getMessageStats = async (
+  req: AuthRequest,
+  res: Response,
+): Promise<void> => {
+  try {
+    const userId = req.userId!;
+    const { conversationId } = req.query;
+
+    const stats = await messageService.getMessageStats(
+      userId,
+      conversationId as string,
+    );
+
+    res.json({
+      success: true,
+      stats,
+    });
+  } catch (error: any) {
+    console.error("Get message stats error:", error);
+    res.status(500).json({
+      success: false,
+      error: error.message || "Failed to get message statistics",
+    });
+  }
+};
+
+// @desc    Get message edit history
+// @route   Get /api/messages/:id/history
+// @access  Private
+export const getMessageHistory = async (
+  req: AuthRequest,
+  res: Response,
+): Promise<void> => {
+  try {
+    const userId = req.userId!;
+    const { id } = req.params;
+
+    const history = await messageService.getEditHistory(id as string, userId);
+
+    res.json({
+      success: true,
+      history,
+    });
+  } catch (error: any) {
+    console.error("Get message history error:", error);
+    const statusCode = error.message.includes("not found")
+      ? 404
+      : error.message.includes("Access denied")
+        ? 403
+        : 500;
+
+    res.status(statusCode).json({
+      success: false,
+      error: error.message || "Failed to get message history",
+    });
+  }
+};

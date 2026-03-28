@@ -378,6 +378,205 @@ class MessageService {
     return populated;
   }
 
+  // Advanced search with filter
+  async searchMessages(
+    userId: string,
+    query: {
+      conversationId?: string;
+      search?: string;
+      type?: "text" | "image" | "file" | "audio";
+      senderId?: string;
+      dateFrom?: Date;
+      dateTo?: Date;
+      hasAttachments?: boolean;
+      page?: number;
+      limit?: number;
+    },
+  ): Promise<{ message: IMessage[]; pagination: PaginationMeta }> {
+    const {
+      conversationId,
+      search,
+      type,
+      senderId,
+      dateFrom,
+      dateTo,
+      hasAttachments,
+      page = 1,
+      limit = 50,
+    } = query;
+
+    // Build filter
+    const filter: any = {
+      deleted: false,
+    };
+
+    // Conversation filter
+    if (conversationId) {
+      // Verify user is participant
+      const conversation = await Conversation.findOne({
+        _id: conversationId,
+        participants: userId,
+      });
+
+      if (!conversation) {
+        throw new Error("Conversation not found or access denied");
+      }
+
+      filter.conversationId = conversationId;
+    } else {
+      // Search across all user's conversation
+      const userConversations = await Conversation.find({
+        participants: userId,
+      }).select("_id");
+
+      filter.conversationId = {
+        $in: userConversations.map((c) => c._id),
+      };
+    }
+
+    // Text search
+    if (search && search.trim()) {
+      filter.$text = { $search: search };
+    }
+
+    // Message type filter
+    if (type) {
+      filter.type = type;
+    }
+
+    // Sender filter
+    if (senderId) {
+      filter.sender = senderId;
+    }
+
+    // Date range filter
+    if (dateFrom || dateTo) {
+      filter.createdAt = {};
+      if (dateFrom) filter.createdAt.$gte = dateFrom;
+      if (dateTo) filter.createdAt.$lte = dateTo;
+    }
+
+    // Has attachments filter
+    if (hasAttachments) {
+      filter.fileUrl = { $exists: true, $ne: null };
+    }
+
+    // Get total count
+    const total = await Message.countDocuments(filter);
+
+    // Calculate pagination
+    const skip = (page - 1) * limit;
+    const pages = Math.ceil(total / limit);
+
+    // Fetch messages
+    const messages = await Message.find(filter)
+      .populate("sender", "username avatar")
+      .populate("conversationId", "name type participants")
+      .populate("replyTo", "content sender type")
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean();
+
+    return {
+      message: messages as IMessage[],
+      pagination: {
+        page,
+        limit,
+        total,
+        pages,
+        hasMore: page < pages,
+      },
+    };
+  }
+
+  // Get message statistics
+  async getMessageStats(userId: string, conversationId: string): Promise<any> {
+    // Build base filter
+    const filter: any = { deleted: false };
+
+    if (conversationId) {
+      // Verify user is participant
+      const conversation = await Conversation.findOne({
+        _id: conversationId,
+        participants: userId,
+      });
+
+      if (!conversation) {
+        throw new Error("Conversation not found or access denied");
+      }
+      filter.conversationId = conversationId;
+    } else {
+      // Get all user's conversations
+      const userConversations = await Conversation.find({
+        participants: userId,
+      }).select("_id");
+      filter.conversationId = { $in: userConversations.map((c) => c._id) };
+    }
+
+    // Aggregate statistics
+    const stats = await Message.aggregate([
+      { $match: filter },
+      {
+        $facet: {
+          totalMessages: [{ $count: "count" }],
+          messagesByType: [{ $group: { _id: "$type", count: { $sum: 1 } } }],
+          messagesByDay: [
+            {
+              $group: {
+                _id: {
+                  $dateToString: { format: "%Y-%m-%d", date: "$createdAt" },
+                },
+                count: { $sum: 1 },
+              },
+            },
+            { $sort: { _id: -1 } },
+            { $limit: 30 }, // Last 30 days
+          ],
+          topSenders: [
+            { $group: { _id: "$sender", count: { $sum: 1 } } },
+            { $sort: { count: -1 } },
+            { $limit: 10 },
+          ],
+        },
+      },
+    ]);
+
+    return {
+      total: stats[0].totalMessages[0]?.count || 0,
+      byType: stats[0].messagesByType,
+      byDay: stats[0].messagesByDay,
+      topSenders: stats[0].topSenders,
+    };
+  }
+
+  // Get edit history of a message
+  async getEditHistory(messageId: string, userId: string): Promise<any[]> {
+    const message = await Message.findById(messageId);
+
+    if (!message) {
+      throw new Error("Message not found");
+    }
+
+    // Verify user is participant
+    const conversation = await Conversation.findOne({
+      _id: message.conversationId,
+      participants: userId,
+    });
+
+    if (!conversation) {
+      throw new Error("Access denied");
+    }
+
+    return [
+      {
+        content: message.content,
+        editedAt: message.editedAt || message.createdAt,
+        version: message.edited ? 2 : 1,
+      },
+    ];
+  }
+
   // Cache helpers
   private async cacheMessage(message: IMessage): Promise<void> {
     const key = `message:${message._id}`;

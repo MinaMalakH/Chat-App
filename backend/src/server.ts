@@ -11,6 +11,7 @@ import { errorHandler } from "./middleware/errorHandler";
 import authRoutes from "./routes/authRoute";
 import conversationRoutes from "./routes/conversationsRoute";
 import messageRoutes from "./routes/messagesRoute";
+import uploadRoutes from "./routes/uploadRoute";
 
 // Load environment variables
 dotenv.config();
@@ -34,6 +35,7 @@ app.use(express.urlencoded({ extended: true }));
 app.use("/api/auth", authRoutes);
 app.use("/api/conversations", conversationRoutes);
 app.use("/api/messages", messageRoutes);
+app.use("/api/upload", uploadRoutes);
 
 // Health check endpoint
 app.get("/health", (req, res) => {
