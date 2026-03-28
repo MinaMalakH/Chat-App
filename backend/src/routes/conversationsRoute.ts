@@ -7,6 +7,7 @@ import {
   addParticipant,
   removeParticipant,
   deleteConversation,
+  getConversationAnalytics,
 } from "../controllers/conversationController";
 
 const router = Router();
@@ -23,5 +24,7 @@ router.delete("/:id", deleteConversation);
 // Participant management
 router.post("/:id/participants", addParticipant);
 router.delete("/:id/participants/:participantId", removeParticipant);
+
+router.get("/:id/analytics", getConversationAnalytics);
 
 export default router;

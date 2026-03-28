@@ -1,0 +1,553 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>File Upload Test Client</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        max-width: 900px;
+        margin: 0 auto;
+        padding: 20px;
+        background: #f5f5f5;
+      }
+      .container {
+        background: white;
+        padding: 25px;
+        border-radius: 12px;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+      }
+      h1 {
+        color: #2196f3;
+        margin-top: 0;
+      }
+      .section {
+        margin: 20px 0;
+        padding: 20px;
+        background: #f9f9f9;
+        border-radius: 8px;
+      }
+      .section h3 {
+        margin-top: 0;
+        color: #555;
+      }
+      input[type="text"],
+      input[type="file"] {
+        width: 100%;
+        padding: 12px;
+        margin: 8px 0;
+        border: 2px solid #ddd;
+        border-radius: 6px;
+        font-size: 14px;
+      }
+      button {
+        padding: 12px 24px;
+        margin: 5px;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+        font-weight: bold;
+        font-size: 14px;
+        transition: all 0.3s;
+      }
+      .btn-primary {
+        background: #2196f3;
+        color: white;
+      }
+      .btn-primary:hover {
+        background: #1976d2;
+      }
+      .btn-success {
+        background: #4caf50;
+        color: white;
+      }
+      .btn-success:hover {
+        background: #45a049;
+      }
+      .btn-danger {
+        background: #f44336;
+        color: white;
+      }
+      .btn-danger:hover {
+        background: #da190b;
+      }
+      #log {
+        max-height: 400px;
+        overflow-y: auto;
+        padding: 15px;
+        background: #263238;
+        color: #fff;
+        border-radius: 6px;
+        font-family: "Courier New", monospace;
+        font-size: 13px;
+        margin-top: 10px;
+      }
+      .log-entry {
+        margin: 5px 0;
+        padding: 5px;
+        border-left: 3px solid #4caf50;
+        padding-left: 10px;
+      }
+      .log-error {
+        border-left-color: #f44336;
+      }
+      .preview {
+        margin: 10px 0;
+        padding: 10px;
+        background: #fff;
+        border: 2px dashed #ddd;
+        border-radius: 6px;
+        text-align: center;
+      }
+      .preview img {
+        max-width: 100%;
+        max-height: 300px;
+        border-radius: 4px;
+      }
+      .file-info {
+        display: inline-block;
+        padding: 8px 12px;
+        background: #e3f2fd;
+        border-radius: 4px;
+        margin: 5px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1>📎 File Upload Test Client</h1>
+
+      <div class="section">
+        <h3>🔑 Authentication</h3>
+        <input type="text" id="token" placeholder="Paste JWT token here" />
+        <input type="text" id="conversationId" placeholder="Conversation ID" />
+      </div>
+
+      <div class="section">
+        <h3>🖼️ Upload Image</h3>
+        <input type="file" id="imageFile" accept="image/*" />
+        <div id="imagePreview" class="preview"></div>
+        <button class="btn-primary" onclick="uploadImage()">
+          📤 Upload Image
+        </button>
+        <button class="btn-success" onclick="sendImageMessage()">
+          💬 Send as Message
+        </button>
+      </div>
+
+      <div class="section">
+        <h3>📄 Upload Document</h3>
+        <input
+          type="file"
+          id="documentFile"
+          accept=".pdf,.doc,.docx,.xls,.xlsx,.txt,.zip"
+        />
+        <div id="documentPreview" class="preview"></div>
+        <button class="btn-primary" onclick="uploadDocument()">
+          📤 Upload Document
+        </button>
+        <button class="btn-success" onclick="sendDocumentMessage()">
+          💬 Send as Message
+        </button>
+      </div>
+
+      <div class="section">
+        <h3>🎵 Upload Audio</h3>
+        <input type="file" id="audioFile" accept="audio/*" />
+        <div id="audioPreview" class="preview"></div>
+        <button class="btn-primary" onclick="uploadAudio()">
+          📤 Upload Audio
+        </button>
+        <button class="btn-success" onclick="sendAudioMessage()">
+          💬 Send as Message
+        </button>
+      </div>
+
+      <div class="section">
+        <h3>📋 Upload Log</h3>
+        <button class="btn-danger" onclick="clearLog()">🗑️ Clear Log</button>
+        <div id="log"></div>
+      </div>
+    </div>
+
+    <script>
+      let uploadedImage = null;
+      let uploadedDocument = null;
+      let uploadedAudio = null;
+
+      function log(message, isError = false) {
+        const logDiv = document.getElementById("log");
+        const entry = document.createElement("div");
+        entry.className = "log-entry" + (isError ? " log-error" : "");
+        entry.innerHTML = `<strong>[${new Date().toLocaleTimeString()}]</strong> ${message}`;
+        logDiv.appendChild(entry);
+        logDiv.scrollTop = logDiv.scrollHeight;
+      }
+
+      function clearLog() {
+        document.getElementById("log").innerHTML = "";
+        log("Log cleared");
+      }
+
+      // Preview image before upload
+      document
+        .getElementById("imageFile")
+        .addEventListener("change", function (e) {
+          const file = e.target.files[0];
+          if (file) {
+            const reader = new FileReader();
+            reader.onload = function (e) {
+              document.getElementById("imagePreview").innerHTML = `
+            <img src="${e.target.result}" alt="Preview">
+            <div class="file-info">
+              📁 ${file.name} (${(file.size / 1024).toFixed(2)} KB)
+            </div>
+          `;
+            };
+            reader.readAsDataURL(file);
+          }
+        });
+
+      // Preview document before upload
+      document
+        .getElementById("documentFile")
+        .addEventListener("change", function (e) {
+          const file = e.target.files[0];
+          if (file) {
+            document.getElementById("documentPreview").innerHTML = `
+          <div class="file-info">
+            📄 ${file.name}<br>
+            Size: ${(file.size / 1024).toFixed(2)} KB<br>
+            Type: ${file.type}
+          </div>
+        `;
+          }
+        });
+
+      // Preview audio before upload
+      document
+        .getElementById("audioFile")
+        .addEventListener("change", function (e) {
+          const file = e.target.files[0];
+          if (file) {
+            const reader = new FileReader();
+            reader.onload = function (e) {
+              document.getElementById("audioPreview").innerHTML = `
+            <audio controls style="width: 100%; max-width: 400px;">
+              <source src="${e.target.result}" type="${file.type}">
+            </audio>
+            <div class="file-info">
+              🎵 ${file.name} (${(file.size / 1024).toFixed(2)} KB)
+            </div>
+          `;
+            };
+            reader.readAsDataURL(file);
+          }
+        });
+
+      async function uploadImage() {
+        const token = document.getElementById("token").value.trim();
+        const fileInput = document.getElementById("imageFile");
+        const file = fileInput.files[0];
+
+        if (!token) {
+          alert("Please enter JWT token");
+          return;
+        }
+
+        if (!file) {
+          alert("Please select an image");
+          return;
+        }
+
+        log("📤 Uploading image...");
+
+        const formData = new FormData();
+        formData.append("image", file);
+
+        try {
+          const response = await fetch(
+            "http://localhost:5000/api/upload/image",
+            {
+              method: "POST",
+              headers: {
+                Authorization: `Bearer ${token}`,
+              },
+              body: formData,
+            },
+          );
+
+          const data = await response.json();
+
+          if (data.success) {
+            uploadedImage = data.file;
+            log(`✅ Image uploaded successfully!`);
+            log(`📎 URL: ${data.file.url}`);
+            log(`📏 Size: ${(data.file.size / 1024).toFixed(2)} KB`);
+            log(`📐 Dimensions: ${data.file.width}x${data.file.height}`);
+          } else {
+            log(`❌ Upload failed: ${data.error}`, true);
+          }
+        } catch (error) {
+          log(`❌ Error: ${error.message}`, true);
+        }
+      }
+
+      async function uploadDocument() {
+        const token = document.getElementById("token").value.trim();
+        const fileInput = document.getElementById("documentFile");
+        const file = fileInput.files[0];
+
+        if (!token) {
+          alert("Please enter JWT token");
+          return;
+        }
+
+        if (!file) {
+          alert("Please select a document");
+          return;
+        }
+
+        log("📤 Uploading document...");
+
+        const formData = new FormData();
+        formData.append("file", file);
+
+        try {
+          const response = await fetch(
+            "http://localhost:5000/api/upload/file",
+            {
+              method: "POST",
+              headers: {
+                Authorization: `Bearer ${token}`,
+              },
+              body: formData,
+            },
+          );
+
+          const data = await response.json();
+
+          if (data.success) {
+            uploadedDocument = data.file;
+            log(`✅ Document uploaded successfully!`);
+            log(`📎 URL: ${data.file.url}`);
+            log(`📏 Size: ${(data.file.size / 1024).toFixed(2)} KB`);
+          } else {
+            log(`❌ Upload failed: ${data.error}`, true);
+          }
+        } catch (error) {
+          log(`❌ Error: ${error.message}`, true);
+        }
+      }
+
+      async function uploadAudio() {
+        const token = document.getElementById("token").value.trim();
+        const fileInput = document.getElementById("audioFile");
+        const file = fileInput.files[0];
+
+        if (!token) {
+          alert("Please enter JWT token");
+          return;
+        }
+
+        if (!file) {
+          alert("Please select an audio file");
+          return;
+        }
+
+        log("📤 Uploading audio...");
+
+        const formData = new FormData();
+        formData.append("audio", file);
+
+        try {
+          const response = await fetch(
+            "http://localhost:5000/api/upload/audio",
+            {
+              method: "POST",
+              headers: {
+                Authorization: `Bearer ${token}`,
+              },
+              body: formData,
+            },
+          );
+
+          const data = await response.json();
+
+          if (data.success) {
+            uploadedAudio = data.file;
+            log(`✅ Audio uploaded successfully!`);
+            log(`📎 URL: ${data.file.url}`);
+            log(`📏 Size: ${(data.file.size / 1024).toFixed(2)} KB`);
+            if (data.file.duration) {
+              log(`⏱️ Duration: ${data.file.duration}s`);
+            }
+          } else {
+            log(`❌ Upload failed: ${data.error}`, true);
+          }
+        } catch (error) {
+          log(`❌ Error: ${error.message}`, true);
+        }
+      }
+
+      async function sendImageMessage() {
+        if (!uploadedImage) {
+          alert("Please upload an image first");
+          return;
+        }
+
+        const token = document.getElementById("token").value.trim();
+        const conversationId = document
+          .getElementById("conversationId")
+          .value.trim();
+
+        if (!token || !conversationId) {
+          alert("Please enter token and conversation ID");
+          return;
+        }
+
+        log("💬 Sending image message...");
+
+        try {
+          const response = await fetch("http://localhost:5000/api/messages", {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${token}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              conversationId,
+              content: uploadedImage.originalName,
+              type: "image",
+              fileUrl: uploadedImage.url,
+              fileName: uploadedImage.originalName,
+              fileSize: uploadedImage.size,
+            }),
+          });
+
+          const data = await response.json();
+
+          if (data.success) {
+            log(`✅ Image message sent successfully!`);
+            uploadedImage = null;
+            document.getElementById("imageFile").value = "";
+            document.getElementById("imagePreview").innerHTML = "";
+          } else {
+            log(`❌ Failed to send: ${data.error}`, true);
+          }
+        } catch (error) {
+          log(`❌ Error: ${error.message}`, true);
+        }
+      }
+
+      async function sendDocumentMessage() {
+        if (!uploadedDocument) {
+          alert("Please upload a document first");
+          return;
+        }
+
+        const token = document.getElementById("token").value.trim();
+        const conversationId = document
+          .getElementById("conversationId")
+          .value.trim();
+
+        if (!token || !conversationId) {
+          alert("Please enter token and conversation ID");
+          return;
+        }
+
+        log("💬 Sending document message...");
+
+        try {
+          const response = await fetch("http://localhost:5000/api/messages", {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${token}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              conversationId,
+              content: uploadedDocument.originalName,
+              type: "file",
+              fileUrl: uploadedDocument.url,
+              fileName: uploadedDocument.originalName,
+              fileSize: uploadedDocument.size,
+            }),
+          });
+
+          const data = await response.json();
+
+          if (data.success) {
+            log(`✅ Document message sent successfully!`);
+            uploadedDocument = null;
+            document.getElementById("documentFile").value = "";
+            document.getElementById("documentPreview").innerHTML = "";
+          } else {
+            log(`❌ Failed to send: ${data.error}`, true);
+          }
+        } catch (error) {
+          log(`❌ Error: ${error.message}`, true);
+        }
+      }
+
+      async function sendAudioMessage() {
+        if (!uploadedAudio) {
+          alert("Please upload an audio file first");
+          return;
+        }
+
+        const token = document.getElementById("token").value.trim();
+        const conversationId = document
+          .getElementById("conversationId")
+          .value.trim();
+
+        if (!token || !conversationId) {
+          alert("Please enter token and conversation ID");
+          return;
+        }
+
+        log("💬 Sending audio message...");
+
+        try {
+          const response = await fetch("http://localhost:5000/api/messages", {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${token}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              conversationId,
+              content: uploadedAudio.originalName,
+              type: "audio",
+              fileUrl: uploadedAudio.url,
+              fileName: uploadedAudio.originalName,
+              fileSize: uploadedAudio.size,
+            }),
+          });
+
+          const data = await response.json();
+
+          if (data.success) {
+            log(`✅ Audio message sent successfully!`);
+            uploadedAudio = null;
+            document.getElementById("audioFile").value = "";
+            document.getElementById("audioPreview").innerHTML = "";
+          } else {
+            log(`❌ Failed to send: ${data.error}`, true);
+          }
+        } catch (error) {
+          log(`❌ Error: ${error.message}`, true);
+        }
+      }
+
+      // Initial log
+      log(
+        "👋 Welcome! Enter your token and conversation ID to start uploading files.",
+      );
+    </script>
+  </body>
+</html>

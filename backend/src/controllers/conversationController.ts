@@ -1,6 +1,7 @@
 import { Response } from "express";
 import { AuthRequest } from "../types";
 import conversationService from "../services/conversationService";
+import { MessageAnalytics } from "../utils/messageAnalytics";
 
 // @desc    Create conversation
 // @route   POST /api/conversations
@@ -251,6 +252,66 @@ export const deleteConversation = async (
     res.status(statusCode).json({
       success: false,
       error: error.message || "Failed to delete conversation",
+    });
+  }
+};
+
+// @desc    Get conversation analytics
+// @route   GET /api/conversation/:id/analytics
+// @access  Private
+export const getConversationAnalytics = async (
+  req: AuthRequest,
+  res: Response,
+): Promise<void> => {
+  try {
+    const userId = req.userId!;
+    const { id } = req.params;
+
+    // Verify access
+    const conversation = await conversationService.getConversationById(
+      id as string,
+      userId,
+    );
+
+    // Get analytics
+    const [activity, responseTime, activeTimes, emojiStats] = await Promise.all(
+      [
+        MessageAnalytics.getConversationActivity(id as string),
+        MessageAnalytics.getResponseTimeStats(id as string),
+        MessageAnalytics.getMostActiveTimes(id as string),
+        MessageAnalytics.getEmojiStats(id as string),
+      ],
+    );
+
+    res.json({
+      success: true,
+      analytics: {
+        activity: {
+          messagesPerDay: activity,
+          description:
+            activity > 10
+              ? "Very Active"
+              : activity > 5
+                ? "Active"
+                : "Low Activity",
+        },
+        responseTime,
+        activeTimes,
+        topEmojis: emojiStats,
+      },
+    });
+  } catch (error: any) {
+    console.error("Get conversation analytics error:", error);
+
+    const statusCode = error.message.includes("not found")
+      ? 404
+      : error.message.includes("authorized")
+        ? 403
+        : 500;
+
+    res.status(statusCode).json({
+      success: false,
+      error: error.message || "Failed to get conversation analytics",
     });
   }
 };

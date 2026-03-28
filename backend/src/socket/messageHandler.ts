@@ -5,6 +5,29 @@ import messageService from "../services/messageService";
 import conversationService from "../services/conversationService";
 import { redis } from "../config/redis";
 
+const validateFileMessage = (
+  type: string,
+  fileUrl?: string,
+  fileName?: string,
+  fileSize?: number,
+): { valid: boolean; error?: string } => {
+  if (type === "image" || type === "file" || type === "audio") {
+    if (!fileUrl) {
+      return { valid: false, error: "File URL is required for file messages" };
+    }
+    if (!fileName) {
+      return { valid: false, error: "File name is required for file messages" };
+    }
+    if (!fileSize || fileSize <= 0) {
+      return {
+        valid: false,
+        error: "Valid File size is required for file messages ",
+      };
+    }
+  }
+  return { valid: true };
+};
+
 export const handleSendMessage = (io: SocketServer) => {
   return async (
     socket: AuthSocket,
@@ -49,6 +72,15 @@ export const handleSendMessage = (io: SocketServer) => {
         return;
       }
 
+      // Validate file message data
+      const validation = validateFileMessage(type, fileUrl, fileName, fileSize);
+      if (!validation.valid) {
+        const error = { success: false, error: validation.error };
+        console.log("❌ Validation failed:", validation.error);
+        if (callback) callback(error);
+        return;
+      }
+
       console.log("✅ Sending message via service...");
 
       // Use message service to send message
@@ -63,6 +95,10 @@ export const handleSendMessage = (io: SocketServer) => {
       });
 
       console.log("✅ Message created:", message._id);
+      console.log("Message type:", message.type);
+      if (message.fileUrl) {
+        console.log("File URL:", message.fileUrl);
+      }
 
       // Get conversation for participant list
       const conversation = await Conversation.findById(conversationId);
@@ -71,6 +107,7 @@ export const handleSendMessage = (io: SocketServer) => {
       }
 
       console.log("📢 Broadcasting to conversation:", conversationId);
+
       console.log("Participants:", conversation.participants);
 
       // Emit to all participants in the conversation
