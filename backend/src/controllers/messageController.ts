@@ -317,7 +317,7 @@ export const searchMessages = async (
       senderId: senderId as string,
       dateFrom: dateFrom ? new Date(dateFrom as string) : undefined,
       dateTo: dateTo ? new Date(dateTo as string) : undefined,
-      hasAttachments: hasAttachments === " true",
+      hasAttachments: hasAttachments === "true",
       page: page ? parseInt(page as string) : undefined,
       limit: limit ? parseInt(limit as string) : undefined,
     });

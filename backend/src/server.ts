@@ -12,6 +12,7 @@ import authRoutes from "./routes/authRoute";
 import conversationRoutes from "./routes/conversationsRoute";
 import messageRoutes from "./routes/messagesRoute";
 import uploadRoutes from "./routes/uploadRoute";
+import mongoose from "mongoose";
 
 // Load environment variables
 dotenv.config();
@@ -22,7 +23,11 @@ const app: Express = express();
 // Middleware
 app.use(
   cors({
-    origin: process.env.CLIENT_URL || "http://localhost:3000",
+    origin: [
+      process.env.CLIENT_URL || "http://localhost:3000",
+      "http://localhost:5500",
+      "http://127.0.0.1:5500",
+    ],
     credentials: true,
   }),
 );
@@ -42,8 +47,9 @@ app.get("/health", (req, res) => {
   res.json({
     success: true,
     message: "Server is running",
-    mongodb: "connected",
-    redis: redis.status,
+    mongodb:
+      mongoose.connection.readyState === 1 ? "connected" : "disconnected",
+    redis: redis.status === "ready" ? "connected" : redis.status,
     timestamp: new Date().toISOString(),
   });
 });

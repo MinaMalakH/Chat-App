@@ -81,7 +81,7 @@ export const handleTypingStart = (io: SocketServer) => {
 export const handleTypingStop = (io: SocketServer) => {
   return async (socket: AuthSocket, data: { conversationId: string }) => {
     const userId = socket.userId;
-    if (!userId || data.conversationId) return;
+    if (!userId || !data.conversationId) return;
 
     try {
       const { conversationId } = data;

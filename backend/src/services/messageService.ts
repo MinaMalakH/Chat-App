@@ -603,7 +603,10 @@ class MessageService {
   ): Promise<IMessage[] | null> {
     const key = `messages:${conversationId}`;
     const cached = await redis.lrange(key, 0, -1);
-    return cached.length > 0 ? cached.map((m) => JSON.parse(m)) : null;
+    if (cached.length === 0) return null;
+
+    const messages = cached.map((msg) => JSON.parse(msg) as IMessage);
+    return messages.reverse(); // Reverse to show oldest first
   }
 
   private async invalidateConversationCache(

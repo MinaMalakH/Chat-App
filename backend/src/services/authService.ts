@@ -24,8 +24,8 @@ interface AuthResult {
 
 class AuthService {
   // Generate JWT Token
-  private generateToken(userId: string): string {
-    return jwt.sign({ userId }, process.env.JWT_SECRET!, {
+  private generateToken(userId: string, username: string): string {
+    return jwt.sign({ userId, username }, process.env.JWT_SECRET!, {
       expiresIn: (process.env.JWT_EXPIRES_IN ||
         "7d") as jwt.SignOptions["expiresIn"],
     });
@@ -76,7 +76,7 @@ class AuthService {
     });
 
     // Generate Token
-    const token = this.generateToken(user._id.toString());
+    const token = this.generateToken(user._id.toString(), user.username);
 
     // Store token in Redis (optional - for token blacklisting)
     await redis.setex(
@@ -122,7 +122,7 @@ class AuthService {
     await user.save();
 
     // Generate token
-    const token = this.generateToken(user._id.toString());
+    const token = this.generateToken(user._id.toString(), user.username);
 
     // Store token in Redis
     await redis.setex(`auth:token:${user._id}`, 7 * 24 * 60 * 60, token);

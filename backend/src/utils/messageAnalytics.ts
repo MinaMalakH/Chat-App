@@ -43,7 +43,7 @@ export class MessageAnalytics {
       // Only calculate if different senders
       if (prevMessage.sender.toString() !== currMessage.sender.toString()) {
         const timeDiff =
-          currMessage.createdAt.getTime() - prevMessage.createdAt.getDate();
+          currMessage.createdAt.getTime() - prevMessage.createdAt.getTime();
         responseTimes.push(timeDiff);
       }
     }
