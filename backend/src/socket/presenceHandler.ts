@@ -64,7 +64,7 @@ export const handleDisconnect = (io: SocketServer) => {
       // Remove from Redis
       await redis.hdel("socket:users", socket.id);
       await redis.hdel("user:sockets", userId);
-      await redis.hdel("online:users", userId);
+      await redis.srem("online:users", userId);
 
       // Remove from typing indicators
       const typingKeys = await redis.keys(`typing:*`);

@@ -1,20 +1,34 @@
 {
-  "name": "chat-backend",
+  "name": "chat-app-backend",
   "version": "1.0.0",
-  "description": "Real-time chat application backend",
+  "description": "Real-time chat application backend with Socket.IO, MongoDB, and Redis",
   "main": "dist/server.js",
   "scripts": {
     "dev": "nodemon --exec ts-node src/server.ts",
     "build": "tsc",
     "start": "node dist/server.js",
+    "clean": "rm -rf dist",
+    "prebuild": "npm run clean",
+    "postbuild": "echo 'Build completed successfully!'",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [
     "chat",
     "real-time",
-    "socket.io"
+    "socket.io",
+    "mongodb",
+    "redis",
+    "typescript",
+    "nodejs",
+    "express",
+    "websocket",
+    "messaging"
   ],
-  "author": "Mina Malak",
+  "author": {
+    "name": "Mina Malak Habib",
+    "email": "minamalak761@gmail.com",
+    "url": "https://github.com/MinaMalakH"
+  },
   "license": "MIT",
   "type": "commonjs",
   "dependencies": {

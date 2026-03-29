@@ -1,5 +1,16 @@
 node_modules/
+package-lock.json
+
+
+
 dist/
+build/
+
+
 .env
 *.log
 .DS_Store
+
+
+.DS_Store
+Thumbs.db

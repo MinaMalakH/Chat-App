@@ -1,0 +1,516 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Chat App - Backend Tester</title>
+    <script src="https://cdn.socket.io/4.8.1/socket.io.min.js"></script>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        margin: 20px;
+        background: #f4f4f4;
+      }
+      .container {
+        max-width: 1000px;
+        margin: auto;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
+      }
+      .card {
+        background: white;
+        padding: 20px;
+        border-radius: 8px;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+      }
+      h1,
+      h2 {
+        color: #333;
+      }
+      button {
+        padding: 10px 15px;
+        margin: 5px;
+        background: #007bff;
+        color: white;
+        border: none;
+        border-radius: 5px;
+        cursor: pointer;
+      }
+      button:hover {
+        background: #0056b3;
+      }
+      input,
+      textarea {
+        width: 100%;
+        padding: 8px;
+        margin: 5px 0;
+        border: 1px solid #ccc;
+        border-radius: 4px;
+      }
+      pre {
+        background: #f8f8f8;
+        padding: 10px;
+        border-radius: 5px;
+        overflow: auto;
+        max-height: 300px;
+      }
+      .log {
+        height: 400px;
+        overflow-y: auto;
+        background: #1e1e1e;
+        color: #0f0;
+        padding: 10px;
+        font-family: monospace;
+      }
+      .success {
+        color: #4caf50;
+      }
+      .error {
+        color: #f44336;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>🚀 Chat App Backend Tester</h1>
+    <div class="container">
+      <!-- Authentication -->
+      <div class="card">
+        <h2>1. Authentication</h2>
+        <input
+          type="text"
+          id="username"
+          placeholder="Username (e.g. mina)"
+          value="mina"
+        />
+        <input
+          type="email"
+          id="email"
+          placeholder="Email"
+          value="mina@test.com"
+        />
+        <input
+          type="password"
+          id="password"
+          placeholder="Password"
+          value="password123"
+        />
+
+        <button onclick="register()">Register</button>
+        <button onclick="login()">Login</button>
+        <button onclick="logout()">Logout</button>
+        <button onclick="getMe()">Get Current User (Me)</button>
+
+        <h3>Token</h3>
+        <pre id="tokenDisplay">No token yet</pre>
+      </div>
+
+      <!-- Conversations -->
+      <div class="card">
+        <h2>2. Conversations</h2>
+        <input
+          type="text"
+          id="user2Id"
+          placeholder="Other User ID (from register)"
+        />
+        <button onclick="createDirectChat()">Create Direct Chat</button>
+        <button onclick="createGroupChat()">Create Group Chat</button>
+        <button onclick="getConversations()">Get All Conversations</button>
+
+        <h3>Conversation ID</h3>
+        <input type="text" id="conversationId" placeholder="Conversation ID" />
+        <button onclick="getSingleConversation()">
+          Get Single Conversation
+        </button>
+      </div>
+
+      <!-- Messages -->
+      <div class="card">
+        <h2>3. Messages</h2>
+        <textarea
+          id="messageContent"
+          placeholder="Type message here..."
+          rows="2"
+        ></textarea>
+        <button onclick="sendMessage()">Send Text Message</button>
+        <button onclick="getMessages()">Get Messages</button>
+
+        <h3>Message ID (for edit/delete/reaction)</h3>
+        <input type="text" id="messageId" placeholder="Message ID" />
+        <button onclick="editMessage()">Edit Message</button>
+        <button onclick="deleteMessage()">Delete Message</button>
+        <button onclick="addReaction()">Add 👍 Reaction</button>
+      </div>
+
+      <!-- Real-time Events -->
+      <div class="card">
+        <h2>4. Real-time (Socket.IO)</h2>
+        <button onclick="connectSocket()">Connect Socket</button>
+        <button onclick="disconnectSocket()">Disconnect Socket</button>
+
+        <h3>Live Logs</h3>
+        <div class="log" id="socketLog"></div>
+      </div>
+    </div>
+
+    <script>
+      let token = "";
+      let currentUserId = "";
+      let socket = null;
+      let currentConversationId = "";
+
+      const baseURL = "http://localhost:5000";
+      const logEl = document.getElementById("socketLog");
+
+      function log(message, type = "info") {
+        const time = new Date().toLocaleTimeString();
+        const color =
+          type === "success" ? "success" : type === "error" ? "error" : "";
+        logEl.innerHTML += `<span class="${color}">[${time}] ${message}</span><br>`;
+        logEl.scrollTop = logEl.scrollHeight;
+      }
+
+      // ===================== AUTH =====================
+      async function register() {
+        const username = document.getElementById("username").value;
+        const email = document.getElementById("email").value;
+        const password = document.getElementById("password").value;
+
+        try {
+          const res = await fetch(`${baseURL}/api/auth/register`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ username, email, password }),
+          });
+          const data = await res.json();
+          log(
+            `Register: ${data.success ? "✅ Success" : "❌ Failed"}`,
+            data.success ? "success" : "error",
+          );
+          if (data.token) {
+            token = data.token;
+            currentUserId = data.user?._id || data.user?.id;
+            document.getElementById("tokenDisplay").textContent =
+              token.substring(0, 50) + "...";
+            log(`Your User ID is: ${currentUserId}`);
+          }
+        } catch (e) {
+          log("Register failed: " + e.message, "error");
+        }
+      }
+
+      async function login() {
+        const email = document.getElementById("email").value;
+        const password = document.getElementById("password").value;
+
+        try {
+          const res = await fetch(`${baseURL}/api/auth/login`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email, password }),
+          });
+          const data = await res.json();
+          log(
+            `Login: ${data.success ? "✅ Success" : "❌ Failed"}`,
+            data.success ? "success" : "error",
+          );
+          if (data.token) {
+            token = data.token;
+            currentUserId = data.user?._id || data.user?.id;
+            document.getElementById("tokenDisplay").textContent =
+              token.substring(0, 50) + "...";
+            log(`Logged in as ID: ${currentUserId}`);
+          }
+        } catch (e) {
+          log("Login failed: " + e.message, "error");
+        }
+      }
+
+      async function getMe() {
+        if (!token) return log("No token! Login first.", "error");
+        try {
+          const res = await fetch(`${baseURL}/api/auth/me`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          const data = await res.json();
+          log(`Get Me: ${JSON.stringify(data.user, null, 2)}`);
+        } catch (e) {
+          log("Get Me failed", "error");
+        }
+      }
+
+      async function logout() {
+        if (!token) return log("No token", "error");
+        try {
+          await fetch(`${baseURL}/api/auth/logout`, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          log("✅ Logged out");
+          token = "";
+          document.getElementById("tokenDisplay").textContent = "No token yet";
+        } catch (e) {
+          log("Logout failed", "error");
+        }
+      }
+
+      // ===================== CONVERSATIONS =====================
+      async function createDirectChat() {
+        if (!token) return log("Login first!", "error");
+        const user2Id = document.getElementById("user2Id").value;
+        if (!user2Id) return log("Enter User 2 ID", "error");
+
+        try {
+          const res = await fetch(`${baseURL}/api/conversations`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({
+              type: "direct",
+              participantIds: [user2Id],
+            }),
+          });
+          const data = await res.json();
+          log(
+            `Direct Chat Created: ${data.success ? "✅" : "❌"}`,
+            data.success ? "success" : "error",
+          );
+          if (data.conversation) {
+            currentConversationId = data.conversation._id;
+            document.getElementById("conversationId").value =
+              currentConversationId;
+          }
+        } catch (e) {
+          log("Create direct chat failed", "error");
+        }
+      }
+
+      async function createGroupChat() {
+        if (!token) return log("Login first!", "error");
+        const user2Id = document.getElementById("user2Id").value;
+
+        try {
+          const res = await fetch(`${baseURL}/api/conversations`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({
+              type: "group",
+              participantIds: [user2Id],
+              name: "Test Group Chat",
+              avatar: "https://i.pravatar.cc/150?img=70",
+            }),
+          });
+          const data = await res.json();
+          log(
+            `Group Chat Created: ${data.success ? "✅" : "❌"}`,
+            data.success ? "success" : "error",
+          );
+          if (data.conversation) {
+            currentConversationId = data.conversation._id;
+            document.getElementById("conversationId").value =
+              currentConversationId;
+          }
+        } catch (e) {
+          log("Create group chat failed", "error");
+        }
+      }
+
+      async function getConversations() {
+        if (!token) return log("Login first!", "error");
+        try {
+          const res = await fetch(`${baseURL}/api/conversations`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          const data = await res.json();
+          log(
+            `Conversations: ${JSON.stringify(data.conversations?.length || 0)} found`,
+          );
+        } catch (e) {
+          log("Get conversations failed", "error");
+        }
+      }
+
+      async function getSingleConversation() {
+        const convId = document.getElementById("conversationId").value;
+        if (!convId || !token)
+          return log("Enter Conversation ID and login", "error");
+
+        try {
+          const res = await fetch(`${baseURL}/api/conversations/${convId}`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          const data = await res.json();
+          log(`Single Conversation: ${data.success ? "✅" : "❌"}`);
+        } catch (e) {
+          log("Get single conversation failed", "error");
+        }
+      }
+
+      // ===================== MESSAGES =====================
+      async function sendMessage() {
+        if (!token || !currentConversationId)
+          return log("Login and create conversation first!", "error");
+
+        const content = document.getElementById("messageContent").value;
+        if (!content) return log("Type a message", "error");
+
+        try {
+          const res = await fetch(`${baseURL}/api/messages`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({
+              conversationId: currentConversationId,
+              content,
+              type: "text",
+            }),
+          });
+          const data = await res.json();
+          log(
+            `Message Sent: ${data.success ? "✅" : "❌"}`,
+            data.success ? "success" : "error",
+          );
+        } catch (e) {
+          log("Send message failed", "error");
+        }
+      }
+
+      async function getMessages() {
+        const convId =
+          document.getElementById("conversationId").value ||
+          currentConversationId;
+        if (!convId || !token) return log("No conversation ID", "error");
+
+        try {
+          const res = await fetch(
+            `${baseURL}/api/messages/${convId}?page=1&limit=20`,
+            {
+              headers: { Authorization: `Bearer ${token}` },
+            },
+          );
+          const data = await res.json();
+          log(`Messages received: ${data.messages?.length || 0}`);
+        } catch (e) {
+          log("Get messages failed", "error");
+        }
+      }
+
+      async function editMessage() {
+        const msgId = document.getElementById("messageId").value;
+        if (!msgId || !token) return log("Enter Message ID", "error");
+
+        try {
+          const res = await fetch(`${baseURL}/api/messages/${msgId}`, {
+            method: "PUT",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({
+              content: "This message was edited from frontend tester!",
+            }),
+          });
+          const data = await res.json();
+          log(`Edit Message: ${data.success ? "✅" : "❌"}`);
+        } catch (e) {
+          log("Edit failed", "error");
+        }
+      }
+
+      async function deleteMessage() {
+        const msgId = document.getElementById("messageId").value;
+        if (!msgId || !token) return log("Enter Message ID", "error");
+
+        try {
+          const res = await fetch(`${baseURL}/api/messages/${msgId}`, {
+            method: "DELETE",
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          const data = await res.json();
+          log(`Delete Message: ${data.success ? "✅" : "❌"}`);
+        } catch (e) {
+          log("Delete failed", "error");
+        }
+      }
+
+      async function addReaction() {
+        const msgId = document.getElementById("messageId").value;
+        if (!msgId || !token) return log("Enter Message ID", "error");
+
+        try {
+          const res = await fetch(
+            `${baseURL}/api/messages/${msgId}/reactions`,
+            {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${token}`,
+              },
+              body: JSON.stringify({ emoji: "👍" }),
+            },
+          );
+          const data = await res.json();
+          log(`Reaction Added: ${data.success ? "✅" : "❌"}`);
+        } catch (e) {
+          log("Add reaction failed", "error");
+        }
+      }
+
+      // ===================== SOCKET.IO =====================
+      function connectSocket() {
+        if (!token) return log("Login first to get token!", "error");
+
+        socket = io("http://localhost:5000", {
+          auth: { token },
+        });
+
+        socket.on("connect", () => {
+          log("✅ Socket Connected!", "success");
+        });
+
+        socket.on("new_message", (msg) => {
+          log(`📨 New Message: ${msg.content}`);
+        });
+
+        socket.on("message_edited", (data) => {
+          log(`✏️ Message Edited: ${data.messageId}`);
+        });
+
+        socket.on("message_deleted", (data) => {
+          log(`🗑️ Message Deleted: ${data.messageId}`);
+        });
+
+        socket.on("user_typing", (data) => {
+          log(`⌨️ ${data.username} is typing...`);
+        });
+
+        socket.on("user_status_changed", (data) => {
+          log(`👤 User ${data.userId} is now ${data.status}`);
+        });
+
+        socket.on("error", (err) => {
+          log(`❌ Socket Error: ${err.message}`, "error");
+        });
+      }
+
+      function disconnectSocket() {
+        if (socket) {
+          socket.disconnect();
+          log("🔌 Socket Disconnected");
+        }
+      }
+
+      // Auto login with default credentials when page loads (optional)
+      window.onload = () => {
+        log("Frontend tester ready. Click buttons to test backend features.");
+      };
+    </script>
+  </body>
+</html>
